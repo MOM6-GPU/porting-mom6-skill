@@ -28,6 +28,29 @@ reproducer in nvfortran-mres and add a row.
 |---|---|---|---|
 | Region silently runs on the host; `-Minfo`: `Accelerator restriction: datatype not supported: _in_NNN` | a module-scope `use omp_lib` (even `only:`) in an inlined callee's module or a module it uses | put `use omp_lib` inside the procedure that needs it; after a compiler upgrade, `grep -c 'datatype not supported'` the build log | Issue 6 |
 
+## Seen on other versions
+
+Met while porting, on the versions listed. There are no reproducers in nvfortran-mres for these yet.
+
+| Symptom | Versions | Trigger | Workaround |
+|---|---|---|---|
+| Internal compiler error, `can't find intrinsic scale` | 26.9 | `local(scale)`, or another variable with the name of an intrinsic, on a `do concurrent` | rename the variable |
+| Internal compiler error with `-g` | 26.5, 26.9 | `target teams distribute parallel do` with a private automatic array and a call to another module | add `-Mnodwarf` |
+| `BLOCK` inside an OpenMP loop is not supported | 25.9 to 26.9 | | declare the variables in the routine and make them `private` |
+| `CUDA_ERROR_ILLEGAL_ADDRESS` | 26.9 | a bounds-remapped pointer in `map()` | pass it to a routine and map the explicit-shape dummy there |
+| A back-substitution reads old values when nz > 3 | 26.9 | a serial `k` loop that reads the `k+1` value from a pointer component | carry the `k+1` value in a block array, and test with nz of 5 or more |
+| `G%dy_Cu(i,j)` is read from a wrong address | 26.5, 26.9 | a kernel with a serial `k` loop that calls an inlined routine | copy it to a local scalar before the `k` loop |
+| A later call stops with "partially present on the device" | 26.9 | a routine that maps a temporary array with `enter data` and later uses a pointer or `associate` name in a target region: a hidden descriptor can stay mapped | put the `enter data` and `exit data` in a small routine with plain dummies |
+| A run hangs after a change to offload code that never runs | 26.5 | | compare the preprocessed source with the version that worked |
+| Scalar `transfer` is a slow library call on the host | 26.9 | GPU builds | avoid it in host loops that run often |
+
+## gfortran
+
+gfortran compiles the directives too. Version 16.2.1 crashes, also in CI, on a guarded map of a
+member that is itself a derived type. Name its parent in the same clause:
+`map(to: tv, tv%eqn_of_state) if (associated(tv%eqn_of_state))`. Guarded maps of plain arrays are
+fine.
+
 ## Not reproduced on 26.3
 
 Older reports that did not reproduce on 26.3. Do not avoid these patterns because of them.
