@@ -44,7 +44,8 @@ porting work yet: where `AGENTS.md` and this skill differ, follow the skill.
 4. **Refactor, if needed, by verbatim extraction only.** Move the innermost side-effect-free
    arithmetic into a `pure`/`elemental` procedure, copying expressions character for character
    (parentheses included); return side effects as `intent(out)` flags; keep the old routine as a
-   thin wrapper if callers need it.
+   thin wrapper if callers need it. When ported code replaces a routine, delete the old one once
+   nothing calls it. If an unported path still calls it, keep it with a TODO that names the path.
 5. **Port**, using the sections below and their references.
 6. **Verify answers**, then **restore CPU performance**, usually by blocking
    (`references/verification.md`, `references/blocking.md`).
