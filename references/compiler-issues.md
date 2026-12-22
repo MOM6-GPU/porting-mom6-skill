@@ -20,7 +20,7 @@ reproducer in nvfortran-mres and add a row.
 | Link fails: `multiple definition of '_NNN_<truncated path>'` | GPU objects built from a long source path; nvfortran names fat-binary segments by a truncated path | build from a short path | seen 2026-09 |
 | Non-conforming code compiles | for example a local variable named `merge` while the `merge` intrinsic is used in a declaration | none; nvfortran's acceptance proves nothing, as ifx (the CPU compiler) will reject it | seen 2026-09 |
 | `use of undefined value '%g'` from `llc`/`opt` at compile time (**fixed in 26.9**) | members of an unmapped derived type (`G`) used in a `do concurrent`, with `G` also implicitly copied by a `!$OMP parallel do` around inner `do concurrent` loops | on 26.3: map the type explicitly, and do not wrap `do concurrent` in `!$OMP parallel do` | `make mre1`: fails on 26.3, compiles on 26.9 |
-| Different last bits from `exp`, `log`, `sin`, `tanh`, `x**(1./n)` on device | math library differences, even with `-Mnofma` | `exp_repro`, `cuberoot`, `nth_root`; ask the user about others (`verification.md` section 4) | `device_calls/intrinsic_bits.F90` |
+| Different last bits from `exp`, `log`, `sin`, `tanh`, `x**(1./n)` on device | math library differences, even with `-Mnofma` | `exp_repro`, `log_repro`, `cuberoot`, `nth_root`; a host loop for the others (`verification.md` section 4) | `device_calls/intrinsic_bits.F90` |
 
 ## nvfortran 26.9 only
 
