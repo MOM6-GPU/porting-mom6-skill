@@ -70,9 +70,11 @@ change, not inside the port).
   to make a port easier.
 - Make control structures device-resident in their `_init` (released in `_end`) where possible,
   and map a derived type where it is owned, not where it is used; consumers only
-  `target update` it.
-- Put a condition on a single directive with its own `if (...)` clause, not a Fortran
-  `if ... then` block around it.
+  `target update` it. The caller that allocates a control structure maps it
+  (`enter data map(alloc: CS%x_CSp)`) before it calls the module's `_init`. The `_init` does
+  `update to(CS)` after it sets the scalars and before it maps members.
+- Put a condition on a single directive with its own `if (...)` clause. If a Fortran `if` block with
+  the same condition already exists, put the directive inside that block instead.
 
 ## Comments and commit messages
 
