@@ -13,9 +13,9 @@ Take the first that fits:
 
 1. **`do concurrent`** by default. It is standard Fortran and gets nvfortran's best code.
 2. **`!$omp target teams distribute parallel do collapse(n) private(...)`** when the body
-   **calls a procedure**, or needs array scratch (section 4). The collapse is asserted, not
-   inferred, and the explicit thread mapping avoids the compiler-chosen mappings that break
-   below. Precedent: the column kernels in `vertvisc_coef` (`MOM_vert_friction.F90`).
+   **calls a procedure**. The collapse is asserted, not inferred, and the explicit thread mapping
+   avoids the compiler-chosen mappings that break below. Column work arrays are block-sized, not
+   private (section 4).
 3. **`!$omp target teams loop collapse(n)`** only when the body makes **no** calls, unless it
    carries `bind(teams,parallel)`. With the binding asserted, `target teams loop` can call
    procedures and has given better performance than form 2. Write it through the compatibility
@@ -40,6 +40,9 @@ arguments). Reproducers: nvfortran-mres repo, `make mre_badcast*` and
 
 A plain `do concurrent` that calls a `pure` routine usually works and keeps its collapse; just
 check the build at `-O0` too, and see `device-calls.md` for how to declare the callee.
+
+Don't add `nowait` to target kernels: the team has tried it, and the run time didn't improve.
+Asynchronous kernels would need OpenACC, which `dev/gpu` doesn't use, so ask first.
 
 ## 2. `do concurrent` conventions
 
@@ -94,10 +97,10 @@ repeatable for a given binary but flips with unrelated edits: a crash, an
 `Out of memory allocating 17648557553772920832 bytes`, or a pass. `local_init` behaves like
 `local`. The schedule is not visible in the source, hence "never".
 
-For per-iteration array scratch, use, best first:
-- a 3-D workspace indexed `(i,j,k)`, CS-resident or passed in by the caller;
-- form 2 of section 1 with `private(w)` and `w` automatic, which passed in every variant
-  tested, including those where `local(w)` crashed.
+Store column work arrays as block-sized arrays, `(nii, njj, nk)`: usually one row or column at a
+time on the CPU, and the whole domain on the GPU (`blocking.md` section 5). Don't use private column
+arrays in new code. Some existing kernels use form 2 of section 1 with `private(w)` and `w`
+automatic, which passed in every variant tested, including those where `local(w)` crashed.
 
 Small fixed-size arrays in a column loop (`e(efp_digits)` in `MOM_coms.F90`) are fine, but after
 putting any array in `local()`, check the schedule against the table. In static-memory builds
@@ -139,10 +142,10 @@ enddo
 ```
 
 It can be awkward when per-column scalars must carry across `k` (they become `(i)` arrays
-indexed in the inner loop), or when a column needs private array scratch (section 4). Then use
-one header over `(j,i)` with a serial `k` loop inside, or an OpenMP form from section 1 with
-`private(...)` scratch for recurrences like the tridiagonal solves in `vertvisc`. Avoid a serial host `do k` wrapping a full 2-D
-`do concurrent`: that is one kernel launch per level.
+indexed in the inner loop). Then use one header over `(j,i)` with a serial `k` loop inside. Either
+way, recurrences like the tridiagonal solves in `vertvisc` keep their column work in block-sized
+arrays (section 4). Avoid a serial host `do k` wrapping a full 2-D `do concurrent`: that is one
+kernel launch per level.
 
 When nothing depends across `k`, put `k` in the header instead
 (`do concurrent (k=1:nz, j=..., i=...)`). Merging a per-level launch loop this way gave about
@@ -162,6 +165,10 @@ both matched the host at `-O0` and `-O2` `[run-verified]` (nvfortran-mres repo,
 - `Reference argument passing prevents parallelization: <name>` is reported at a **call** and
   refers to the loop that contains the call, usually a serial inner loop. It says nothing about
   the enclosing `do concurrent`.
+- For a loop with a serial `k`, `-Minfo` must say `Loop run sequentially` on the `do k` line.
+  `collapse(3)` there means nvfortran is running `k` in parallel, and answers will be wrong. It can
+  miss the dependence when an index goes through a `local()` scalar: `a(i,j,k) = a(i,j,k_map)` ran
+  in parallel, while `a(i,j,k) = a(i,j,map(i,j,k))` did not (26.x).
 - `NVCOMPILER_ACC_NOTIFY=1` prints each launch's geometry. A collapsed 360x180 loop shows
   `grid=507 block=128`; one parallelized over `j` only shows `grid=180`.
 - If an explicit `target teams` region launches far fewer teams than it has work, set

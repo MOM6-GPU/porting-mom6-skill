@@ -57,8 +57,9 @@ change, not inside the port).
 
 ## Porting conventions
 
-- Promote column work arrays to 3-D `(i,j,k)` so kernels are plain `do concurrent`, rather than
-  privatizing arrays per thread.
+- Store column work arrays as block-sized arrays, `(nii, njj, nk)`: usually one row or column at a
+  time on the CPU, and the whole domain on the GPU. Don't use private column arrays in new code.
+  Small arrays of a fixed size, such as `intz(5)`, can stay private.
 - Do not wrap the live code path in a big conditional that keeps the original loop as a host
   fallback. Lift genuinely unportable calls out one at a time (for example into a short host
   loop after the kernel).
@@ -100,14 +101,14 @@ Full rules, with evidence: `references/loop-constructs.md`. In short:
 1. **`do concurrent`** by default, with `k` first in a single header and every locality
    clause wrapped in `DO_LOCALITY(...)` (`#include "do_concurrent_compat.h"`).
 2. **`!$omp target teams distribute parallel do collapse(n) private(...)`** when the body
-   calls a procedure or needs per-iteration array scratch.
+   calls a procedure.
 3. **`!$omp target teams loop collapse(n)`** only when the body makes no calls, unless it
    carries `LOOP_BIND_TEAMS_PARALLEL` (`bind(teams,parallel)`, from
    `#include "omp_loop_bind_compat.h"`), which allows calls (preferred form still under discussion).
 
 Hard rules:
 - **Never put an automatic array in `local()`/`local_init()`.** It crashes or works by
-  accident. Use a 3-D `(i,j,k)` workspace or form 2 with `private(w)`.
+  accident. Use a block-sized work array.
 - **Never `reduce(+:)` over reals.** Reduction variables must be plain local variables, used
   only as `v = v op expr`.
 - **For loops that run serially in `k`**, prefer `do concurrent (j)` → serial `do k` →

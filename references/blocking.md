@@ -23,6 +23,11 @@ example a routine that worked one layer or one row at a time with small scratch 
   integral down the column, remapping, or a float sum over `k` that a block boundary would split.
 - **i/j-blocking** suits column physics with such vertical dependences: `make_frazil` and
   `triDiagTS` in `MOM_diabatic_aux` block in i/j only and keep `k` whole in every block.
+- Leave loops that don't use block-sized arrays, such as 2-D set-up loops, outside the block loop as
+  plain `do concurrent` loops.
+- Don't use an `i` block of 1 around a MOM_EOS call. Unblocked code calls the EOS once per row, so
+  that turns one call into one per point. Keep whole rows (`niblock = 0`, the usual CPU default). If
+  a row has to be split, compare the CPU clock: 32 was fine in one routine and slower in another.
 
 ## 2. Parameters
 
@@ -79,6 +84,8 @@ end subroutine CorAdCalc
   `nii = G%iec - G%isc + 1`, and likewise `nJJB`.
 - Resolve against the extent the routine actually loops over: the computational domain, or the
   halo-extended bounds when the routine takes a `halo` argument (`make_frazil`).
+- A block size counts every point the block covers, halo points included. Don't pad the size the
+  user set to make room for a halo.
 - If the routine has no CS, the wrapper gains one. That is the only interface change.
 - Do not add accessor functions that make every caller resolve the block size.
 
@@ -115,10 +122,10 @@ Naming:
   extents `iie`, `jje`, `kke` (`IIe`, `JJe`, `KKe` on faces and interfaces);
 - global indices `i`, `j`, `k`, derived in the body and listed in `local()`.
 
-Always drive the loop with the block-local indices (`ii`, `jj`, `kk`) and derive the global
-ones in the body, as above. Keep the
-`do concurrent (jj) / do k / do concurrent (ii)` structure of `loop-constructs.md` section 6
-inside a block where it applies.
+Always drive the loop with the block-local indices (`ii`, `jj`, `kk`). Derive the global indices
+only when the body uses them. A loop that touches only block arrays needs no `i`, `j` or `k`, and no
+`local()` entry for them. Keep the `do concurrent (jj) / do k / do concurrent (ii)` structure of
+`loop-constructs.md` section 6 inside a block where it applies.
 
 - Pass the block's bounds to helpers (`ksb, keb`, or the block extent) instead of `1:nz`, so a
   helper never walks past the scratch it was given.
@@ -134,6 +141,9 @@ real, dimension(SZIB_(G),SZJB_(G),nkk) :: q          ! k-blocked
 real, dimension(nIIB,njj,SZK_(GV))     :: uh_b       ! i/j-blocked, face points in i
 ```
 
+Declare scratch as automatic arrays sized from dummy arguments or `SZI_(G)`, `SZJ_(G)`, `SZK_(GV)`,
+not `allocatable`, unless the size is only known inside the routine.
+
 Map block-sized scratch once around the block loop (`enter data map(alloc:)` before, `exit data`
 after), not inside it. With the GPU default of one block, each array is mapped once per call.
 
@@ -145,4 +155,7 @@ intermediate is stored, not what is computed from what, provided that:
 - no float sum over the blocked direction is split across blocks. Keep vertical sums as a serial
   `do k=1,nz` inside an i/j block;
 - every block-sized array is fully written before it is read in each block.
+
+Once the port is finished, also test at least two block sizes that don't divide the domain evenly,
+such as 13x5 and 7x3, on the CPU and the GPU.
 

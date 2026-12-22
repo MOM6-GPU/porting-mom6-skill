@@ -11,6 +11,10 @@ Contents: 1 making a procedure device-callable · 2 inlining · 3 passing arrays
 
 ## 1. Making a procedure device-callable
 
+Prefer kernels that don't call routines containing loops. Move the `do concurrent` into the called
+routine and call it from the host, so no kernel crosses a procedure boundary. Small `elemental`
+helpers are fine. Columns that iterate until they converge are the exception.
+
 - **Called from `do concurrent`, it must be `pure`** (`NVFORTRAN-S-0488 ... not PURE`).
   `elemental` implies `pure`. A `call MOM_error(FATAL, ...)` makes a routine impure: return an
   error flag through an argument and report it on the host after the loop, as
