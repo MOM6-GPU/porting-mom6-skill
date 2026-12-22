@@ -16,6 +16,11 @@ Findings are for nvfortran 26.3 unless marked, and tagged `[run-verified]`, `[so
 `[unverified]` in the references. Reproducers live in the uwagura/nvfortran-mres GitHub repository. The
 `scripts/` directory is left empty for users to add their own build and verification scripts.
 
+The MOM6 repository's `AGENTS.md` (`docs/AGENTS.md`, also loaded by `CLAUDE.md`) comes from upstream
+MOM6 and doesn't cover the GPU port. Read it for what ported code will need before it can go
+upstream, such as a runtime parameter for every change in answers. Those requirements don't apply to
+porting work yet: where `AGENTS.md` and this skill differ, follow the skill.
+
 ## Workflow for porting a routine
 
 1. **Orient.** Check for existing work before designing: ask the user, and look for branches
@@ -51,21 +56,31 @@ bitwise identical or passing without having run it.
 
 **Stop and ask the user** when existing work already covers the target, a prerequisite is
 unported, the refactor would be large, a polymorphic call cannot simply be lifted out of a loop,
-a kernel in a target configuration needs an intrinsic without a reproducible version, or you
-find a bug in existing code (report it with the condition that reaches it; fix it in its own
-change, not inside the port).
+a compiler bug blocks the form you planned, answers can't be made bitwise for a reason that
+`references/verification.md` section 4 doesn't cover, or you find a GPU-only bug in code the port
+does not touch (report it with the condition that reaches it; fix it in its own change, not inside
+the port). If the user has said not to wait, take the safest option and list the decision at the
+end.
 
 ## Porting conventions
 
 - Promote column work arrays to 3-D `(i,j,k)` so kernels are plain `do concurrent`, rather than
   privatizing arrays per thread.
 - Do not wrap the live code path in a big conditional that keeps the original loop as a host
-  fallback. Lift genuinely unportable calls out one at a time (for example into a short host
-  loop after the kernel).
-- Port unexercised code only when leaving it would complicate the port: an unused `if` block
-  inside a kernel goes along with it; a dead branch that would need its own transfers or
-  duplicate work arrays on the host gets ported. Routines the target configurations never call
-  stay unported.
+  fallback: in MOM6, never keep a second host copy of a loop you have ported. For an option the
+  device code doesn't support yet, keep the old host routine for that option only: call it inside
+  the same block loop, with `target update from` before it and `target update to` after it, as
+  `ALE_remap_tracers_block` does. If the old routine works on the whole domain, put the updates
+  around that one call, as `regridding_main` does. Lift genuinely unportable calls out one at a time
+  (for example into a short host loop after the kernel).
+- Port only the branches that `double_gyre`, `benchmark` and `benchmark_ALE` run, and check with
+  coverage data (CI posts a GPU coverage report on the pull request). If an untested branch has to
+  come along, such as an unused `if` block inside a kernel, say in a comment that it is untested.
+  Routines the target configurations never call stay unported.
+- If you find an existing bug that only affects GPU runs, in code the port touches, fix it in its
+  own commit in the same PR. If the CPU code has the bug too, don't fix it. Report it, in the PR or
+  upstream, with the condition that reaches it. Treat a bug that an earlier port introduced, and
+  upstream doesn't have, like a GPU-only bug.
 - Do not introduce new structural patterns (such as per-configuration copies of a routine) just
   to make a port easier.
 - Make control structures device-resident in their `_init` (released in `_end`) where possible,
@@ -83,6 +98,9 @@ change, not inside the port).
   merge conflicts with upstream.
 - Keep commit messages short: a summary line and a few lines of body. Write more only for a
   large or confusing change. State the impact on answers, as MOM6 requires.
+- Commit in small steps that each build and pass, so that a wrong answer can be bisected. Before
+  review, squash them into a handful of coherent commits, but keep answer changes and bug fixes in
+  commits of their own. Force-pushing your own PR branch is fine.
 
 ## Reviewing or debugging a port
 

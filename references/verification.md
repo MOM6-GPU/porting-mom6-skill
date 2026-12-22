@@ -37,6 +37,8 @@ include it. An existing build directory does not pick up changed flags, so delet
   verification; suggest one when answers differ only with the decomposition, or when the user
   asks.
 - The repository test suite (`.testing`) runs in CI. Run it locally only when the user asks.
+- Check a port with bitwise model runs. New block routines don't need unit tests, but if the old
+  routine had unit tests, update them to cover the new one.
 - **GPU test coverage is limited.** Many code paths (open boundary conditions, ice shelves, and
   most optional parameterizations) are not exercised by any GPU test case, so a passing test
   says nothing about them. When a port touches such code, say so, compare answers in a
@@ -60,8 +62,8 @@ include it. An existing build directory does not pick up changed flags, so delet
 - A helper shared by host and device code must be `pure`, with error and overflow flags returned
   through arguments rather than module variables (`efp_decompose` in `MOM_coms.F90`). A routine
   that writes module state cannot be `pure`.
-- Do not add a size- or configuration-dependent branch that falls back to unported host code
-  for some inputs: it reads device-resident data through stale host memory.
+- Don't add a branch that falls back to unported host code without `target update` around it,
+  because it reads old host values.
 
 ## 4. Math intrinsics differ between host and device
 
