@@ -49,6 +49,10 @@ check the build at `-O0` too, and see `device-calls.md` for how to declare the c
   `DO_LOCALITY(local(tmp))`, `DO_LOCALITY(reduce(max: x))`. It expands to nothing on
   compilers without F2018 locality support. Bare clauses build with nvfortran but break CI.
 - Remove the `!$OMP parallel do` from a loop you convert.
+- If a `do concurrent` can have an empty `k` range that starts past the end of an array, skip it on
+  the host (`if (klo <= khi)`). nvfortran 26.9 works out a negative copy size and stops with
+  `Out of memory allocating 18446744073709... bytes`, even when the array is already mapped
+  `[run-verified]`.
 - `local()` must not name the loop's own indices (`NVFORTRAN-S-1045`, CPU and GPU). Indices
   derived in the body, such as `i = isb + ii - 1` in a blocked loop, may be listed.
 - Gating mask: put it in the header, `do concurrent (j=js:je, i=is:ie, G%mask2dT(i,j) > 0.)`,
