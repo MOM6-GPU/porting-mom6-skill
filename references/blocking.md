@@ -48,6 +48,8 @@ if (CS%njblock < 0) &
 
 - Names `<MODULE>_NIBLOCK`, `_NJBLOCK`, `_NKBLOCK`; `layoutParam=.true.`; a negative value is
   FATAL.
+- Give each module one pair of block-size parameters. Add a second pair only when its routines need
+  different sizes, as in the pressure force (`PGF_PCM_*` and `PGF_PLM_*`).
 - `0` means the full local extent in that direction.
 - The default reproduces the unported loop structure on the CPU: `1` for a direction the old
   code walked one row or layer at a time, `0` for one it already did whole. A GPU build wants `0`

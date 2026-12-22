@@ -171,6 +171,5 @@ both matched the host at `-O0` and `-O2` `[run-verified]` (nvfortran-mres repo,
   in parallel, while `a(i,j,k) = a(i,j,map(i,j,k))` did not (26.x).
 - `NVCOMPILER_ACC_NOTIFY=1` prints each launch's geometry. A collapsed 360x180 loop shows
   `grid=507 block=128`; one parallelized over `j` only shows `grid=180`.
-- If an explicit `target teams` region launches far fewer teams than it has work, set
-  `num_teams(ceiling(real(iterations)/128.))` by hand, as in `zonal_mass_flux`
-  (`MOM_continuity_PPM.F90`) `[source-only]`.
+- Don't write a `target teams` region with separate `loop` directives inside. Give each loop nest
+  its own `do concurrent` or combined directive.
