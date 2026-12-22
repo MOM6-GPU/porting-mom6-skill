@@ -71,9 +71,12 @@ paths; add the `_loc` kernel before any device code calls `calculate_density` wi
   `remap_src_to_sub_grid_om4`, `remap_sub_to_tgt_grid_om4`), selected by an integer
   `select case` on the scheme. No polymorphism, so this is the path to port.
 
-Either way, remapping is called per column from host loops in `MOM_ALE.F90`, with column-sized
-automatics (`n0`, `n1`) and deep call chains, so a port is a substantial refactor. Ask the user
-before starting one.
+`remapping_core_h_block` is a device version of the second path, used by the tracer and velocity
+remapping in `MOM_ALE.F90`. `remapping_block_supported` (`MOM_remapping.F90`) says which settings
+it accepts; check it before planning a port.
+
+Other settings are remapped per column on the host, with column-sized automatics (`n0`, `n1`) and
+deep call chains, so a port is a substantial refactor. Ask the user before starting one.
 
 ## 5. Before porting a loop that calls one of these
 
