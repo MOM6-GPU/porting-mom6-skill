@@ -42,7 +42,8 @@ with `update from`/`update to`, guarded by the same condition that selects the h
   that never runs in your configuration. Without one, nvfortran inserts an implicit copy and
   transfers the whole array at every launch: an unmapped 8 MB array referenced only under
   `if (.false.)` was uploaded on each of three launches `[run-verified]`. Answers stay right, so
-  only `-Minfo` (`Generating implicit copyin(...)`) or `NVCOMPILER_ACC_NOTIFY=2` shows it.
+  only `-Minfo` (`Generating implicit copyin(...)`) or `NVCOMPILER_ACC_NOTIFY=2` shows it. An
+  unmapped pointer member of a structure that is on the device crashes instead.
   `map(alloc:)` is enough for an array the branch never reads.
 - Inputs and outputs of a ported routine called from host code: `update to` before the call and
   `update from` after it, in the caller, inside the call's `cpu_clock` region.
@@ -52,6 +53,14 @@ with `update from`/`update to`, guarded by the same condition that selects the h
   restart-registry targets or real aliasing.
 - Guard maps with the intrinsic that matches the declaration: `allocated()` for allocatables,
   `associated()` for pointers.
+- Before mapping an array persistently, grep for every `deallocate` of it or its parent, and unmap
+  just before each one, not only in `_end`. A leftover entry makes a later, unrelated array look
+  present, so its `map(to:)` copies nothing. Also run the stock configuration: one such bug only
+  appeared when the feature was unused.
+- Some pointer members are allocated only when a diagnostic is requested, by any of several modules
+  (`ADp%diag_hu`, `ADp%visc_rem_u`). Map each one once, after the last call that can allocate it,
+  guarded with `associated()`, and copy it back before it is posted. Test with those diagnostics on:
+  unmapped, they crash `btstep` (26.11).
 
 ## 3. Map kinds
 
@@ -64,6 +73,9 @@ mapped `alloc` in a routine called repeatedly. Never rely on `alloc` for a zero 
 transfer and is always correct. For an array that must start at zero, allocate it and zero it in
 a `do concurrent`, as `zonal_mass_flux` does with `zeros` (`MOM_continuity_PPM.F90`). Use
 `map(to:)` only when the device reads values the host computed.
+
+A whole-array fill on the host is work to port too, even if every value is overwritten later. Do it
+on the device, or only when the array is used.
 
 - `map(to:)` is required whenever the device reads host-set scalars, pointer descriptors, or
   `associated()`/`allocated()` state of a struct. `map(alloc: Reg, Reg%Tr(:))` read garbage
@@ -125,6 +137,8 @@ Placement:
   one timestep run 89,159 iterations. Matching `ocean.stats` does not clear a transfer.
 - Diagnostics: one `update from(a, b) if (CS%debug .or. CS%id_a > 0 .or. CS%id_b > 0)` covering
   all consumers, then the individual `if (id > 0) call post_data(...)`.
+- Put the `!$ ` sentinel on an `if` or `do` that holds only data directives, and on any local
+  variable used only there.
 - At coarse sync points in `step_MOM` a blanket transfer of the state is the norm; match it rather
   than adding per-field ones.
 - Passing a derived-type member (`CS%tv%T`) into a halo exchange or kernel without mapping it
@@ -160,6 +174,15 @@ Halo exchanges on device-resident fields:
 - **Persistently mapped arrays wrapped in a local enter/exit pair.** `exit data map(from:)` only
   decrements the count, so nothing comes back and the host copy stays stale. Symptom: one output
   is all zeros while the kernel's other outputs are right. Use `update from`.
+- **Making a map persistent removes transfers that other code relied on.** A local
+  `enter data map(to:)` / `exit data map(from:)` pair also refreshes both copies on every call.
+  Before replacing one, grep for every host write, halo pass and restart read of the array, and add
+  a `target update` for each. Three ports missed one: halo passes in `btstep`, surface pressure
+  halos, and a wind stress that stayed at its first value. Closed-basin and steady-forcing cases
+  don't show it.
+- **Never name a `reduce()` variable in `enter data`.** The reduction then lands in the device copy
+  and the host value never changes: GPU builds never formed frazil because `make_frazil_block` had
+  mapped its `.or.` flag (26.9) `[run-verified]`.
 
 ## 7. Auditing a routine
 

@@ -120,6 +120,7 @@ Reproducers: nvfortran-mres repo, `dc_local_automatics/` and `mre2_do_concurrent
   `.or.` and `.and.` are safe.
 - A `.or.`/`max` flag replaces a "search until found" loop: every iteration sets the flag,
   and the host branches on it after the loop (the `domore_*` flags in `MOM_tracer_advect.F90`).
+- Never name a `reduce()` variable in `enter data` (`data-mapping.md` section 6).
 
 ## 6. Column loops
 
