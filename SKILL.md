@@ -204,3 +204,5 @@ Read the one for the task at hand; each starts with a contents line.
   with workarounds and reproducers.
 - `references/code-style-guide.md`: MOM6 Fortran style (full source:
   https://github.com/mom-ocean/MOM6/wiki/Code-style-guide).
+- `references/fms.md`: GPU work in FMS itself: loops shared with the host, errors without offload,
+  tests, compiler limits.

@@ -9,7 +9,7 @@ Contents: 1 choosing a construct · 2 `do concurrent` conventions · 3 scalars i
 
 ## 1. Choosing a construct
 
-Take the first that fits:
+Take the first that fits (loops in FMS that also run on the host are an exception, see `fms.md`):
 
 1. **`do concurrent`** by default. It is standard Fortran and gets nvfortran's best code.
 2. **`!$omp target teams distribute parallel do collapse(n) private(...)`** when the body
