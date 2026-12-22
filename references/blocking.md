@@ -13,7 +13,7 @@ Contents: 1 when to block, and along which axis · 2 parameters · 3 the wrapper
 ## 1. When to block, and along which axis
 
 Blocking is usually the last step of a port, after the GPU version reproduces answers, and it
-is what brings the CPU clock back to within about 1-2% of the unported code. A routine needs it
+is what brings the CPU clock back to that of the unported code. A routine needs it
 when promoting work arrays to full 2-D/3-D for the GPU changed the CPU loop structure, for
 example a routine that worked one layer or one row at a time with small scratch arrays.
 

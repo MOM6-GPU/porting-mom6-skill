@@ -157,6 +157,11 @@ both matched the host at `-O0` and `-O2` `[run-verified]` (nvfortran-mres repo,
 
 ## 8. Checking the schedule
 
+- Check the schedule of every kernel you added or changed, in `-Minfo=accel` and in the grid and
+  block sizes that `NVCOMPILER_ACC_NOTIFY=1` prints. Every parallel index should be spread over
+  blocks and threads, with `block=128` or `32x4`. A serial `k` loop with several inner `i` loops
+  leaves each row in one block: merge the `i` loops, and move loops that don't need the serial `k`
+  into their own collapsed kernel. Report the result for each kernel.
 - Read `-Minfo=accel` on the `do concurrent` line itself:
   `Loop parallelized across CUDA thread blocks, CUDA threads(128) collapse(2) ... auto-collapsed`.
 - `Reference argument passing prevents parallelization: <name>` is reported at a **call** and

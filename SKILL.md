@@ -155,9 +155,10 @@ A port must not change answers, either against the CPU build or against `dev/gpu
 reorder floating-point arithmetic to make a loop parallel (`references/code-style-guide.md`).
 
 **Order of work.** Early passes can concentrate on getting the computation onto the device and
-reproducing answers. But a port is not ready for a pull request until CPU performance is back:
-a CPU slowdown beyond about 1-2% will almost certainly not be accepted. Plan for that from the
-start, even if the user's initial plan does not mention it.
+reproducing answers. But a port is not ready for a pull request until CPU performance is back.
+Aim for no CPU slowdown against `dev/gpu` beyond timing noise. If 1-2% is left after you have tried
+to remove it, report the number and ask the user. A larger slowdown still blocks the pull request.
+Plan for that from the start, even if the user's initial plan does not mention it.
 
 **Blocking is the usual final step for restoring CPU performance**: block sizes are runtime
 parameters whose defaults reproduce the old CPU loop structure, while GPU builds use one block
@@ -176,10 +177,11 @@ Full checklist, with evidence: `references/verification.md`. In short:
 
 - `ocean.stats` must match bitwise, against `dev/gpu` and between the CPU and GPU builds.
    Build with `-Mnofma`.
-- `exp`, `log`, trig and `x**(1./n)` round differently on the GPU. Use `exp_repro`,
-  `cuberoot` and `nth_root` in ported kernels. If a kernel in a target configuration needs
-  another such intrinsic (`log`, `sin`, `tanh`, ...), warn the user and ask before porting it.
-- Compare the CPU clock before and after the port; more than 1-2% slower blocks the PR.
+- `exp`, `log`, trig and `x**(1./n)` round differently on the GPU. Use `exp_repro`, `log_repro`,
+  `cuberoot` and `nth_root` in ported kernels. If a function has no reproducible version (`sin`,
+  `tanh`, ...), move that calculation to a host loop of its own, with `target update` around it.
+- Compare the CPU and GPU clocks with `dev/gpu`: no slowdown beyond timing noise. If 1-2% is left on
+  the CPU, report it and ask the user.
 - Confirm the kernel actually runs on the device (`-Minfo=accel`, `NVCOMPILER_ACC_NOTIFY=1`)
   before reading a GPU timing.
 - A failure in some runs but not others often means uninitialized memory. Measure the rate.
