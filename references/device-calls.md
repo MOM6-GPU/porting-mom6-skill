@@ -79,6 +79,11 @@ Confirm with `-Minfo=inline`: `<routine> inlined, size=...`.
 
 ## 4. Local arrays in a callee
 
+Avoid column-sized arrays local to a routine called from a kernel, including fixed-size ones. For
+those, the device reserves stack for every thread it could run at once, whatever the loop size:
+about 54 kB of work arrays per thread reserved 1.8 GB on a small GPU (26.9) `[run-verified]`. Have
+the caller pass block-sized workspace instead.
+
 An automatic array local to a device-called routine (`real :: w(nk)`, sized from a dummy or a
 type component such as `GV%ke`) compiles and gives correct answers `[run-verified]`. `-Minfo`
 says `CUDA global memory used for w`: it is a device `malloc` per call. This is unlike
@@ -86,10 +91,9 @@ automatics in a `do concurrent` `local()` clause, which fail (`loop-constructs.m
 
 It is slow, by an amount that depends on the kernel: one automatic in a small column kernel
 cost about 300x `[run-verified]`. Ranked from fastest, measured on the `wave_speed` clock:
-1. The caller supplies the workspace: a 3-D `(i,j,k)` array passed in, or the caller's
-   `private(...)` scratch (baseline).
+1. The caller supplies the workspace: a block-sized array passed in (baseline).
 2. A fixed size such as `dimension(GPU_nk_max)`: +6%, lost to occupancy when `nk` is much
-   smaller than the bound.
+   smaller than the bound, and it reserves the stack described above.
 3. Automatics: +30%.
 
 Automatics are heap-allocated on the host too (`pgf90_auto_alloc04_i8` calls `malloc`), so

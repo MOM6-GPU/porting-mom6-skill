@@ -112,8 +112,8 @@ Hard rules:
   only as `v = v op expr`.
 - **For loops that run serially in `k`**, prefer `do concurrent (j)` → serial `do k` →
   `do concurrent (i)` where it is practical.
-- **Put a gating mask in the header** (`do concurrent (j=..., i=..., mask(i,j) > 0.)`)
-  rather than an `if` around the body.
+- **Prefer a gating mask in the header** (`do concurrent (j=..., i=..., mask(i,j) > 0.)`)
+  to an `if` around the body. It can cost CPU time: if the CPU clock slows down, time both forms.
 
 ## Calling a procedure from inside a kernel
 
@@ -125,7 +125,8 @@ Full rules, with evidence: `references/device-calls.md`. Hard rules:
   dummy is declared. It is copied to the device heap: very slow, and it crashes at scale. Pass
   the whole array plus `i, j`.
 - Declare array dummies explicit-shape (`a(isl:iel, jsl:jel, nk)`, not `a(:,:,:)`): worth ~30%.
-- Prefer caller-supplied workspace over automatics in the callee (+30% or far more, by kernel).
+- Avoid column-sized arrays local to the callee, including fixed-size ones. Have the caller pass
+  block-sized workspace instead. Automatics cost +30% or far more, by kernel.
 - `!DIR$ ATTRIBUTES FORCEINLINE` does nothing in nvfortran; inlining needs
   `-Minline=name:<routine>[,reshape]`. Check `-Minfo=inline`.
 - An elemental called on whole arrays outside a `do concurrent` silently runs on the host.

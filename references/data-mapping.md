@@ -133,13 +133,16 @@ Placement:
   in `step_MOM`.
 
 Halo exchanges on device-resident fields:
-- **Preferred:** a group pass. Register the fields once on a `group_pass_type` in the CS
+- Keep an existing `pass_var` or `pass_vector` call and put `target update from` before it and
+  `target update to` after it. Don't convert it to a group pass just to reach `omp_offload`; use
+  `do_group_pass(..., omp_offload=.true.)` where a group pass already exists. Add a TODO to use an
+  offloaded `pass_var` once FMS has one.
+- For a group pass, register the fields once on a `group_pass_type` in the CS
   (`create_group_pass(CS%pass_x, field, G%Domain, halo=...)`, several fields on one handle for one
   message), and exchange them in place with `do_group_pass(CS%pass_x, G%Domain, omp_offload=.true.)`.
   The fields must stay mapped while the pass is used.
-- `pass_var` and `pass_vector` have no `omp_offload` argument, and `start_group_pass` /
-  `complete_group_pass` (the `NONBLOCKING_UPDATES` path) are host-only. Bracket them with
-  `update from` before and `update to` after, or convert them to an offloaded group pass.
+- `start_group_pass` / `complete_group_pass` (the `NONBLOCKING_UPDATES` path) are host-only too.
+  Bracket them with `update from` before and `update to` after.
 - Size `halo=` to the stencil of the kernels that read the field (`dynamics_split_RK2` computes
   `cor_stencil`, `vel_stencil` and `cont_stencil` for this). If a ported kernel widens a stencil,
   widen the matching pass.

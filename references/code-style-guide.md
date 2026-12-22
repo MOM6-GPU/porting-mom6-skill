@@ -34,6 +34,11 @@ most relevant to GPU porting work:
   aren't guaranteed valid. This matters when rewriting a loop nest as an array
   expression instead of a `do concurrent` — prefer `do concurrent` over
   whole-array math expressions for exactly this reason.
+- **Array assignments run on the host**: an array assignment outside a kernel,
+  such as `a(:,:) = 0.`, changes only the host copy. If the array is on the
+  device, use a `do concurrent` over the bounds it was declared with
+  (`G%isd:G%ied`), not `1:size(a,1)`, which goes out of bounds with
+  `GLOBAL_INDEXING`.
 - **Arithmetic reproducibility**: additions should be explicitly paired with
   parentheses (`(a + b) + c`, not `a + b + c`); avoid `sum()`, `prod()`, and
   `matmul()` intrinsics in favor of explicit loops with a defined summation
