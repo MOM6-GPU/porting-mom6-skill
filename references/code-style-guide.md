@@ -20,6 +20,12 @@ most relevant to GPU porting work:
   commented, and real variables should have units in the comment. This applies
   to new locals introduced when restructuring a loop for GPU offload (e.g. a
   tile-loop index or a temporary introduced for tiling).
+- **No initial value in a local declaration**: don't give a new local variable
+  an initial value in its declaration (`integer :: n = 20`). That makes it
+  `save`, so a value changed in one call carries over to the next. Use
+  `parameter`, or assign it in the body. The usual module name
+  (`character(len=40) :: mdl = "MOM_..."`) and default values in a derived type
+  are fine. Leave existing declarations alone.
 - **Block termination**: `do`/`enddo` and `if`/`endif` (not `end do`/`end if`);
   other constructs (`subroutine`, `function`, `module`, `type`, ...) use a
   separated `end <token>`.
@@ -27,6 +33,9 @@ most relevant to GPU porting work:
   private` in every module), and all module `use` statements must carry `,
   only:`. These constraints shouldn't change when a subroutine is ported, but
   worth double-checking if a refactor moves code between modules.
+- **No assumed rank**: don't use assumed-rank dummies (`dimension(..)`) or
+  `select rank`. nvfortran has bugs with them. Use sequence association or one
+  interface per rank.
 - **Array syntax**: whole-array assignment and identical-copy syntax
   (`tv%S(:,:,:) = 0.`, `S_tmp(:,:,:) = tv%S(:,:,:)`) are fine, but bare
   scalar-style assignment without colons (`tv%S = 0.`) is not permitted, and

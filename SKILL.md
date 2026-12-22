@@ -24,8 +24,9 @@ Findings are for nvfortran 26.3 unless marked, and tagged `[run-verified]`, `[so
    (`references/polymorphism.md`).
 2. **Triage the calls inside the loops.** Calls outside the loop nest are host orchestration
    and cost nothing. For each call or function reference inside a loop you will offload:
-   - **host-only** (`MOM_error`, `post_data`, checksums, halo passes, I/O): hoist it out of the
-     loop, or return a status flag and act on it on the host afterwards;
+   - **host-only** (`MOM_error`, `stop`, `error stop`, `post_data`, checksums, halo passes, I/O):
+     hoist it out of the loop, or set a flag in the kernel and raise the error on the host after the
+     loop, with the original message;
    - **polymorphic** (`class(...)` bindings, MOM_EOS, ALE `Recon1d`): lift the call out of the
      loop or port a non-polymorphic path (`references/polymorphism.md`);
    - **external package** (CVMix, FMS): size the work before committing to the port;
@@ -68,6 +69,17 @@ change, not inside the port).
   stay unported.
 - Do not introduce new structural patterns (such as per-configuration copies of a routine) just
   to make a port easier.
+- Don't add a small helper that has one caller, such as a wrapper around a few data directives or a
+  copy loop: inline it. This doesn't apply to the `<name>_block` routine behind a wrapper, to zonal
+  and meridional pairs, or to a helper that works around a compiler bug (say so in a comment).
+- Keep the diff small. Leave loops, the order of `if` branches, expressions and comments that you
+  don't need to change as they are in the base branch: reviewers use them to line up the old and new
+  code. Check with `git diff -w` before the pull request. Where this conflicts with an established
+  structure, such as the wrapper and block loops, the structure wins.
+- Don't use `#ifdef` or macros to give the CPU and the GPU different loop bodies. The exceptions in
+  use are the block-size defaults (`references/blocking.md` section 2, temporary), the portability
+  macros `DO_LOCALITY` and `LOOP_BIND_TEAMS_PARALLEL`, and a directive that works around a named
+  compiler bug. For an early exit that only the CPU needs, use a `reduce` flag instead of `#ifndef`.
 - Make control structures device-resident in their `_init` (released in `_end`) where possible,
   and map a derived type where it is owned, not where it is used; consumers only
   `target update` it.
@@ -79,6 +91,11 @@ change, not inside the port).
 - Comment sparingly and briefly. Say what the code cannot: a divergence from an existing
   pattern, a design choice a reviewer may question, a compiler workaround. Do not explain what
   the code does, and do not comment routine data transfers.
+- Mark temporary code with a one-line TODO that says what must be ported before it can go: a loop
+  left on the host, a transfer that exists only for it, or a routine kept for one caller. This is
+  the exception to not commenting data transfers.
+- Avoid mentioning the host or the device in a routine's description unless its behavior depends on
+  it.
 - Keep existing comments unless the port makes them wrong. Rewording or moving them creates
   merge conflicts with upstream.
 - Keep commit messages short: a summary line and a few lines of body. Write more only for a
