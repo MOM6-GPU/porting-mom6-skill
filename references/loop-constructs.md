@@ -64,6 +64,8 @@ check the build at `-O0` too, and see `device-calls.md` for how to declare the c
     else
       ! work on land points
   ```
+- A header mask can be slower on the CPU: with ifx 2026.0, one cheap loop ran about 15% slower than
+  with the test in the body. If the CPU clock slows down, time both forms.
 
 ## 3. Scalars in `local()`
 
@@ -124,9 +126,11 @@ Reproducers: nvfortran-mres repo, `dc_local_automatics/` and `mre2_do_concurrent
 ## 6. Column loops
 
 **Recommended form for loops that run serially in `k`**, such as sums over layers: parallel
-over `j`, serial in `k`, parallel over `i`. On the GPU each `j` row gets a block and `i` runs on
-its threads; on the CPU it keeps the stride-1 inner `i` loop. From `btstep`
-(`MOM_barotropic.F90`):
+over `j`, serial in `k`, parallel over `i`. On the CPU it keeps the stride-1 inner `i` loop. On the
+GPU, nvfortran spreads both `j` and `i` over blocks (`block=32x4`) when the `j` loop holds only the
+serial `k` loop, with one `i` loop inside it and no per-row reduction. A second `i` loop in the same
+`j` loop can leave each row in one block of 128 threads (26.9). Check the schedule (section 8). From
+`btstep` (`MOM_barotropic.F90`):
 
 ```fortran
 do concurrent (j=js:je)
@@ -150,10 +154,15 @@ When nothing depends across `k`, put `k` in the header instead
 
 ## 7. Early `exit`
 
-**An `exit` from a serial loop inside a `do concurrent` is fine; use it where it is natural.**
-On 26.3 the insertion sort from `tracer_epipycnal_ML_diff` and an early-exit thickness search
-both matched the host at `-O0` and `-O2` `[run-verified]` (nvfortran-mres repo,
-`dc_early_exit/`).
+**An `exit` from a per-column serial loop is fine.** On 26.3 the insertion sort from
+`tracer_epipycnal_ML_diff` and an early-exit thickness search both matched the host at `-O0` and
+`-O2` `[run-verified]` (nvfortran-mres repo, `dc_early_exit/`).
+
+For a sweep that most columns leave early, use `do concurrent (jj, ii)` with a serial `k` loop and a
+per-column `exit`: in one port it was the fastest form on both the GPU (26.9) and the CPU (ifx)
+`[run-verified]`. Where every column runs the full depth, that order can be much slower with ifx. In
+a `jj / k / ii` kernel, don't `exit` the `k` loop after a per-row `reduce`: nvfortran 26.9 then runs
+the `ii` loops on one thread.
 
 ## 8. Checking the schedule
 

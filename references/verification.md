@@ -55,8 +55,9 @@ include it. An existing build directory does not pick up changed flags, so delet
 - Keep a sum in the same loop as the values it sums. Splitting the producer and the
   accumulation into separate loops let ifort re-associate the sum and broke reproducibility
   (`5f413739b`, barotropic `hat[uv]tot`) `[source-only]`.
-- Copy expressions unchanged when restructuring. Keep every parenthesis: the compiler may not
-  re-associate a parenthesized expression, so parentheses pin the order.
+- Copy expressions unchanged when restructuring. Keep every parenthesis, but at `-O3` nvfortran can
+  still factor a term out across parentheses in CPU code (26.3 to 26.11). If answers change only at
+  `-O3`, put that term in its own statement.
 - A helper shared by host and device code must be `pure`, with error and overflow flags returned
   through arguments rather than module variables (`efp_decompose` in `MOM_coms.F90`). A routine
   that writes module state cannot be `pure`.
