@@ -46,6 +46,8 @@ kernels give wrong answers. From nvfortran 26.11 the `LOOP_BIND_TEAMS_PARALLEL` 
   kernel. Checksums run on the host, so each array checksummed after a device write needs its own
   `!$omp target update from(...)` immediately before the call. An update of a different array
   does not cover it. Check this first when a checksum mismatch appears right after a port.
+- If you can, test on a GPU with its own memory, such as an A100 or H100. On a GH200 a kernel can
+  read host memory, so a missing map or transfer doesn't show.
 - Some mapping and reduction bugs (`map(alloc:)` on a struct read on the device, a missing
   `reduce`) only show up on more than one GPU. Multi-GPU runs are not part of routine
   verification; suggest one when answers differ only with the decomposition, or when the user
@@ -108,6 +110,8 @@ These are `!$omp declare target` and give the same bits on both platforms.
 - Replace `exp` and `log` with `exp_repro` and `log_repro` in a commit of their own. This changes
   answers, so start the commit title with `*` and say so in the PR. Don't add an answer-date
   parameter for it on `dev/gpu`.
+- Replacing `**` is different: add an answer date, as `MEKE_ANSWER_DATE` does, with a default that
+  keeps the old answers, so the CI regression test still passes.
 - If a function has no reproducible version (`sin`, `tanh`, ...), move that calculation to a host
   loop of its own, with `target update` around it. Reproducible versions will be written by the
   team; do not write one yourself.
