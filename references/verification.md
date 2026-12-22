@@ -12,8 +12,11 @@ Contents: 1 build flags · 2 answers · 3 keeping arithmetic order fixed · 4 ma
 Our GPU build: `-mp=gpu -stdpar=gpu -gpu=mem:separate -Mnofma -r8`, at `-O3` (or
 `-O0` for debugging). Other references give flags only where they differ.
 
-`-Mnovect` is required at `-O2` or higher for bitwise comparison: CPU vectorization in
-nvfortran changes the order of operations, so answers change.
+NVHPC needs `-Mvect=noidiom,noassoc` for CPU code at `-O2` and higher to match `-O1` answers
+(nvfortran 26.11): `noassoc` keeps the order of the sums over layers in `MOM_energetic_PBL` and
+`coord_rho`, and `noidiom` stops the running pressure sums in `MOM_density_integrals` being
+rewritten as `p(1) + (n-1)*c`. `-Mvect` transforms only code compiled for the CPU, not GPU
+kernels, so the flag matters less for a GPU build as more of MOM6 is ported.
 
 `-Mnofma` is required for bitwise comparison: without it, host and device contract `a*b + c`
 differently and answers differ in the last bit `[run-verified]`. Check that your build's flags
